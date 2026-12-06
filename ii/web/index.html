@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>INTERIOR INTELLIGENCE</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; margin: 0; color: #1d1d1b; background: #f6f4ef; }
+  header, main { max-width: 960px; margin: 0 auto; padding: 16px 20px; }
+  h1 { font-size: 20px; letter-spacing: .08em; margin: 0; }
+  .status { color: #555; font-size: 13px; }
+  section { background: #fff; border: 1px solid #ddd8cc; border-radius: 8px; padding: 16px; margin: 14px 0; }
+  label { display: block; font-weight: 600; margin-top: 8px; }
+  input, textarea { width: 100%; box-sizing: border-box; padding: 8px; font: inherit; border: 1px solid #bbb; border-radius: 4px; }
+  button { margin: 10px 8px 0 0; padding: 8px 14px; font: inherit; border: 0; border-radius: 4px; background: #2f4a3a; color: #fff; cursor: pointer; }
+  button.secondary { background: #6b6455; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid #c58b2c; outline-offset: 2px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; border-bottom: 1px solid #eee; padding: 6px; vertical-align: top; }
+  .safe { color: #1f6b35; font-weight: 600; }
+  .unsafe { color: #9b2c1f; font-weight: 600; }
+  .warn { background: #fff4e0; border-left: 4px solid #c58b2c; padding: 8px 12px; margin: 8px 0; }
+  pre { white-space: pre-wrap; font-size: 12px; background: #faf9f6; padding: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>INTERIOR INTELLIGENCE</h1>
+  <div class="status" id="status" aria-live="polite">Loading...</div>
+</header>
+<main>
+  <div class="warn" role="note">Concept-level AI output. Images, renders and mood references are never construction
+    documents. Structural, MEP, fire, accessibility and regulatory items need a qualified professional's sign-off.</div>
+  <section aria-labelledby="new-h">
+    <h2 id="new-h">New project</h2>
+    <label for="name">Name</label><input id="name" value="Living room refresh">
+    <label for="brief">Brief</label>
+    <textarea id="brief" rows="4">Residential living room for a family of four, warm natural materials, reading corner, budget conscious.</textarea>
+    <button id="create">Create and run autonomous worker</button>
+    <button id="scenario" class="secondary">Run restaurant scenario (120 covers)</button>
+  </section>
+  <section aria-labelledby="proj-h">
+    <h2 id="proj-h">Projects</h2>
+    <table><thead><tr><th>ID</th><th>Name</th><th>State</th><th></th></tr></thead><tbody id="projects"></tbody></table>
+  </section>
+  <section aria-labelledby="out-h">
+    <h2 id="out-h">Deliverables</h2>
+    <div id="out">Select a project.</div>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  if (!r.ok) throw new Error(path + ': ' + r.status);
+  return r.json();
+}
+async function status() {
+  const v = await api('/api/version'); const m = await api('/api/models');
+  $('status').textContent = `v${v.version} | ${v.live ? 'LIVE model calls' : 'offline (deterministic fake model)'} | models: ${m.models.map(x => x.id).join(', ')}`;
+}
+async function loadProjects() {
+  const rows = await api('/api/projects'); const tb = $('projects'); tb.replaceChildren();
+  for (const p of rows) {
+    const tr = el('tr'); tr.append(el('td', p.id), el('td', p.name), el('td', p.state));
+    const td = el('td'); const b = el('button', 'View'); b.onclick = () => show(p.id); td.append(b); tr.append(td); tb.append(tr);
+  }
+}
+function render(p, spatial) {
+  const out = $('out'); out.replaceChildren(el('h3', `${p.name} - ${p.state}`));
+  const s = p.synthesis;
+  if (spatial) {
+    out.append(el('p', `Spatial validation: ${spatial.valid ? 'valid' : 'INVALID'}, dining covers ${spatial.calculations.dining_covers} (${spatial.evidence})`));
+  }
+  if (!s) { out.append(el('p', 'No synthesis yet.')); return; }
+  for (const w of s.professional_signoff_required) out.append(el('div', w, 'warn'));
+  const t = el('table'); const h = el('tr');
+  for (const c of ['Specialist', 'Model used', 'Evidence', 'Client-safe', 'Content']) h.append(el('th', c));
+  t.append(h);
+  for (const d of s.deliverables) {
+    const tr = el('tr');
+    tr.append(el('td', d.specialist), el('td', d.model_used), el('td', d.evidence),
+      el('td', d.client_safe ? 'yes' : 'no - needs validation', d.client_safe ? 'safe' : 'unsafe'));
+    const td = el('td'); td.append(el('pre', JSON.stringify(d.content, null, 1))); tr.append(td); t.append(tr);
+  }
+  out.append(t);
+  if (s.incomplete.length) out.append(el('p', 'Incomplete: ' + s.incomplete.join(', '), 'unsafe'));
+}
+async function show(id) { render(await api('/api/projects/' + id)); }
+$('create').onclick = async () => {
+  const p = await api('/api/projects', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: $('name').value, brief: $('brief').value, run: true }) });
+  render(p); loadProjects();
+};
+$('scenario').onclick = async () => {
+  const r = await api('/api/scenario/restaurant', { method: 'POST' });
+  render(await api('/api/projects/' + r.project_id), r.spatial_validation); loadProjects();
+};
+status().catch(e => $('status').textContent = e.message); loadProjects();
+</script>
+</body>
+</html>
